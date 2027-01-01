@@ -18,13 +18,10 @@ class TelegramBot(
         .build()
 
     fun isConfigured(): Boolean {
-        val token = store.get("bot_token").orEmpty()
-        val chatId = store.get("chat_id").orEmpty()
-
-        return token.isNotBlank() && chatId.isNotBlank()
+        return store.get("bot_token").orEmpty().isNotBlank() &&
+               store.get("chat_id").orEmpty().isNotBlank()
     }
 
-    // Explicitly requested application test message only.
     fun sendTestMessage(
         callback: (Boolean, String) -> Unit
     ) {
@@ -32,13 +29,16 @@ class TelegramBot(
         val chatId = store.get("chat_id").orEmpty()
 
         if (token.isBlank() || chatId.isBlank()) {
-            callback(false, "Telegram credentials are missing.")
+            callback(false, "Bot Token অথবা Chat ID পাওয়া যায়নি।")
             return
         }
 
         val body = FormBody.Builder()
             .add("chat_id", chatId)
-            .add("text", "TG Device Manager: Test connection successful.")
+            .add(
+                "text",
+                "TG Device Manager: Telegram connection test successful."
+            )
             .build()
 
         val request = Request.Builder()
@@ -48,13 +48,13 @@ class TelegramBot(
 
         client.newCall(request).enqueue(object : okhttp3.Callback {
 
-            private val mainHandler = Handler(Looper.getMainLooper())
+            private val handler = Handler(Looper.getMainLooper())
 
             override fun onFailure(
                 call: okhttp3.Call,
                 e: IOException
             ) {
-                mainHandler.post {
+                handler.post {
                     callback(false, "Network connection failed.")
                 }
             }
@@ -65,14 +65,16 @@ class TelegramBot(
             ) {
                 response.use {
                     val success = it.isSuccessful
-                    val result = if (success) {
-                        "Telegram test message sent."
-                    } else {
-                        "Telegram API error: HTTP ${it.code}"
-                    }
 
-                    mainHandler.post {
-                        callback(success, result)
+                    handler.post {
+                        callback(
+                            success,
+                            if (success) {
+                                "Telegram message successfully sent."
+                            } else {
+                                "Telegram API error: HTTP ${it.code}"
+                            }
+                        )
                     }
                 }
             }
