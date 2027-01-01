@@ -1,9 +1,0 @@
-<resources>
-    <style name="Theme.TGDeviceManager" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">#168A4A</item>
-        <item name="colorSecondary">#38D982</item>
-        <item name="android:statusBarColor">#07130D</item>
-        <item name="android:navigationBarColor">#07130D</item>
-        <item name="android:windowLightStatusBar">false</item>
-    </style>
-</resources>
