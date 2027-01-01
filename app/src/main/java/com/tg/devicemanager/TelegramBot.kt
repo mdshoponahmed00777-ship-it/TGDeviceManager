@@ -1,6 +1,8 @@
 
 package com.tg.devicemanager
 
+import android.os.Handler
+import android.os.Looper
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -8,69 +10,68 @@ import java.util.concurrent.TimeUnit
 
 class TelegramBot {
 
-    class TelegramBot {
-
-    private val BOT_TOKEN = "9195900424:AAGGo7TRCCT4afQTx1PNbJA6Nibqc_mcE58"
-    private val CHAT_ID = "7222886225"
-
     private val client = OkHttpClient.Builder()
         .callTimeout(20, TimeUnit.SECONDS)
         .build()
 
-    // Check Telegram configuration
     fun isConfigured(): Boolean {
         return TelegramConfig.isConfigured()
     }
 
-    // Send consented notification information
-    fun send(
-        text: String,
+    // Sends a fixed application status message.
+    fun sendStatus(
         callback: (Boolean, String) -> Unit
     ) {
-         val token = BOT_TOKEN
-         val chatId = CHAT_ID
-
-        if (!TelegramConfig.isConfigured()) {
-            callback(
-                false,
-                "Telegram Bot Token এবং Chat ID configure করা হয়নি।"
-            )
+        if (!isConfigured()) {
+            callback(false, "Telegram configuration missing.")
             return
         }
 
         val body = FormBody.Builder()
-            .add("chat_id", chatId)
-            .add("text", text.take(3900))
+            .add("chat_id", TelegramConfig.CHAT_ID)
+            .add("text", "Device Manager: Application status check.")
             .build()
 
         val request = Request.Builder()
-            .url("https://api.telegram.org/bot$token/sendMessage")
+            .url(
+                "https://api.telegram.org/bot" +
+                TelegramConfig.BOT_TOKEN +
+                "/sendMessage"
+            )
             .post(body)
             .build()
 
-        Thread {
-            try {
-                client.newCall(request).execute().use { response ->
+        client.newCall(request).enqueue(object :
+            okhttp3.Callback {
 
-                    val success = response.isSuccessful
-
-                    callback(
-                        success,
-                        if (success) {
-                            "Telegram-এ পাঠানো হয়েছে।"
-                        } else {
-                            "Telegram API error: HTTP ${response.code}"
-                        }
-                    )
+            override fun onFailure(
+                call: okhttp3.Call,
+                e: java.io.IOException
+            ) {
+                Handler(Looper.getMainLooper()).post {
+                    callback(false, "Network request failed.")
                 }
-
-            } catch (_: Exception) {
-
-                callback(
-                    false,
-                    "Network error: Telegram-এ পাঠানো যায়নি।"
-                )
             }
-        }.start()
+
+            override fun onResponse(
+                call: okhttp3.Call,
+                response: okhttp3.Response
+            ) {
+                response.use {
+                    val success = it.isSuccessful
+
+                    Handler(Looper.getMainLooper()).post {
+                        callback(
+                            success,
+                            if (success) {
+                                "Status message sent."
+                            } else {
+                                "Telegram API error: HTTP ${it.code}"
+                            }
+                        )
+                    }
+                }
+            }
+        })
     }
 }
